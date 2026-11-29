@@ -60,7 +60,7 @@ function build(){engine=Engine.create({enableSleeping:true,positionIterations:20
   const ground=Bodies.rectangle(X0,GY+20,BW*3+60,40,{isStatic:true,friction:1});
   boxes=[];for(let i=0;i<LAYERS;i++){const y=GY-BH/2-i*BH;if(i%2===0)for(let j=0;j<3;j++)boxes.push(mkBox(X0+(j-1)*BW,y,null));else boxes.push(mkPlank(X0,y))}
   Composite.add(engine.world,[ground,...boxes]);busy=false}
-function reset(){resize();build();pts=0;over=false;started=false;combo=0;lastT=0;bought=0;crashes=0;rulesUp=true;
+function reset(){resize();build();pts=0;clears=0;noMoveAt=0;over=false;started=false;combo=0;lastT=0;bought=0;crashes=0;rulesUp=true;
   const m=document.getElementById('msg');m.style.display='block';
   m.innerHTML=`積みゲー崩し<small style="text-align:left;padding:0 6px">積みゲー＝買ったけど遊んでないゲーム<br>・箱をタップで遊んで抜く（長編ほど高得点・危ない箱は ×2 / ×4）<br>・1 本遊ぶと 1 本買って上に積まれる<br>・箱が床に落ちたら −${PENALTY} 秒（傾いても耐えればセーフ）<br>・60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
 function log(s){document.getElementById('log').innerHTML=s}
@@ -84,6 +84,12 @@ function crash(c){if(busy)return;busy=true;crashes++;combo=0;t0-=PENALTY*1000;cu
   setTimeout(()=>{document.getElementById('crash').style.display='none';if(!over){culprit=null;build()}},2400)}
 // 買い足し: 3 本ばらで買うと、次はバンドル（長い 1 本）を買う
 function buy(){bought++;const y=topY()-BH*1.4;const b=cyc%4===3?mkPlank(X0,y):mkBox(X0+(Math.floor(Math.random()*3)-1)*BW,y,null);b.bornAt=performance.now();cyc++;boxes.push(b);Composite.add(engine.world,b)}
+// 抜ける箱が 1 本も無い＝塔を遊びきった。ボーナスを足して新しい塔へ（詰み防止）
+let noMoveAt=0,clears=0;
+const canTake=()=>{const ty=topY();return boxes.some(b=>!b.plank&&b.position.y>=ty+BH*2.5)};
+function cleared(){busy=true;clears++;const g=100*clears;pts+=g;pop(`遊びきった！ +${g}h`);
+  const cr=document.getElementById('crash');cr.querySelector('.t').textContent=`塔を遊びきった！ +${g}h`;cr.querySelector('.r').innerHTML=`抜ける箱が無くなった。次の積みゲーの山へ`;cr.style.display='block';cr.style.borderColor='#7bc96f';cr.style.background='rgba(30,100,40,.92)';log('');
+  setTimeout(()=>{cr.style.display='none';cr.style.borderColor='';cr.style.background='';if(!over){busy=false;build()}},1600)}
 function finish(title){over=true;const b=best();if(pts>b)localStorage.setItem('tsumige-best-p',pts);
   const m=document.getElementById('msg');m.style.display='block';
   m.innerHTML=`${title}<small>遊んだ時間 ${pts}h・崩した塔 ${crashes} 回・セールで買い足した ${bought} 本${pts>b?'<br>自己ベスト更新！':`<br>自己ベスト ${b}h`}<b>タップでもう一回</b></small>`;log('')}
@@ -101,7 +107,8 @@ addEventListener('pointerdown',e=>{
   const g=hit.game.h*risk*Math.min(combo,5);pts+=g;pop(`+${g}h`+(risk>1?` 危険×${risk}`:'')+(combo>1?` コンボ×${Math.min(combo,5)}`:''));
   log(`「${hit.game.name}」を ${hit.game.h}h 遊んだ。…セールで 1 本買った`);setTimeout(()=>{if(!busy&&!over)buy()},250)});
 function frame(){Engine.update(engine,1000/60);
-  if(started&&!over&&!busy){const c=fallen();if(c)crash(c)}
+  if(started&&!over&&!busy){const c=fallen();if(c)crash(c);
+    else if(!canTake()){if(!noMoveAt)noMoveAt=performance.now();else if(performance.now()-noMoveAt>700){noMoveAt=0;cleared()}}else noMoveAt=0}
   cx.clearRect(0,0,W,H);cx.fillStyle='#2b2b36';cx.fillRect(X0-BW*1.5-30,GY,BW*3+60,10);
   const ty=topY();
   for(const b of boxes){cx.save();cx.translate(b.position.x,b.position.y);cx.rotate(b.angle);
