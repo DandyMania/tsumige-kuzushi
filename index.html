@@ -58,15 +58,7 @@ function build(){engine=Engine.create({enableSleeping:true,positionIterations:20
   Composite.add(engine.world,[ground,...boxes]);busy=false}
 function reset(){resize();build();pts=0;over=false;started=false;combo=0;lastT=0;bought=0;crashes=0;rulesUp=true;
   const m=document.getElementById('msg');m.style.display='block';
-  m.innerHTML=`積みゲー崩し<small style="text-align:left;display:inline-block">積みゲー＝買ったけど、まだ遊んでないゲーム<br>
-  ① 箱をタップ＝そのゲームを遊んで、塔から抜く。箱の時間（2h〜30h）が点になる<br>
-  ② でも 1 本遊ぶたびに、セールで 1 本買ってしまい、塔の上に落ちてくる<br>
-  ③ 横から見たジェンガ。短い箱 3 本の段と、長いバンドルの段が交互に積んである。抜けるのは短い箱だけ<br>
-  ③' 箱は本物の重力で積んである。支えが片側だけになると、上が傾いて落ちる（長編ほど重い）<br>
-  ④ 箱が床に落ちたら崩れた扱いで −${PENALTY} 秒。積みゲーはまた湧いてくる<br>
-  ⑤ 続けて素早く遊ぶとコンボ（最大 ×5）<br>
-  ⑥ 60 秒で何時間遊べるか。一番上の段は買ったばかりなので抜けない<br>
-  自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
+  m.innerHTML=`積みゲー崩し<small>積みゲー＝買ったけど遊んでないゲーム<br>箱をタップで遊んで抜く（長編ほど高得点）<br>1 本遊ぶと 1 本買って上に積まれる<br>崩したら −${PENALTY} 秒。60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
 function log(s){document.getElementById('log').innerHTML=s}
 function pop(s){const p=document.getElementById('pop');p.textContent=s;p.style.opacity=1;clearTimeout(pop.t);pop.t=setTimeout(()=>p.style.opacity=0,700)}
 function topY(){return Math.min(...boxes.map(b=>b.position.y))}
