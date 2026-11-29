@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>積みゲー崩し</title>
+<style>
+  html,body{margin:0;height:100%;background:#16161c;color:#eee;font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;overflow:hidden}
+  #hud{position:fixed;top:8px;left:0;right:0;text-align:center;pointer-events:none}
+  #hud h1{margin:0;font-size:22px;letter-spacing:2px}
+  #hud p{margin:4px 0;font-size:14px;color:#aab}
+  #msg{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:30px;font-weight:bold;display:none}
+  #msg small{display:block;font-size:15px;font-weight:normal;color:#ccd;margin-top:10px}
+  #log{position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:14px;color:#ffd479;min-height:18px}
+  canvas{display:block;margin:0 auto;touch-action:manipulation}
+  #time{font-size:26px;font-weight:bold;color:#fff}
+  #time.low{color:#ff6b6b}
+</style>
+</head>
+<body>
+<div id="hud"><h1>積みゲー崩し</h1><div id="time">60.0</div><p id="stat"></p></div>
+<div id="msg"></div>
+<div id="log">積みゲー＝買ったけど、まだ遊んでないゲーム。60 秒で何本遊んで崩せるか。<br>箱をタップすると遊んで崩す。でも 1 本崩すたびに、セールでまた 1 本買ってしまう。</div>
+<canvas id="c"></canvas>
+<script>
+const NAMES=["買っただけRPG","セールの名作","DLC全部入り","OPだけ見た","いつかやる","積み100h大作","バンドル特典","チュートリアル止まり","友達に勧められた","評価だけ高い","リマスター版","続編から買った","レトロ復刻","Steam年末セール","体験版で満足","予約特典つき","クリア後が本番","買ったの忘れてた","名作らしい","積むためのゲーム"];
+const COLORS=["#e85d5d","#e8a25d","#d9cf5d","#7bc96f","#5db6e8","#8f7be8","#e87bd0","#5de8c3"];
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+let W,H,BW,BH,X0,Y0,layers,score,wobble,over,falling,bought,t0,started;
+const LIMIT=60;
+function best(){return +(localStorage.getItem('tsumige-best')||0)}
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
+function box(){return{name:rnd(NAMES),col:rnd(COLORS),here:true}}
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;BW=Math.min(110,(W-24)/3);BH=Math.min(34,(H-170)/16);X0=W/2-BW*1.5;Y0=H-70}
+function reset(){layers=[];for(let i=0;i<9;i++)layers.push([box(),box(),box()]);score=0;wobble=0;over=false;falling=[];bought=0;started=false;t0=0;
+  document.getElementById('msg').style.display='none';log(`最初のタップでスタート。60 秒で何本遊んで崩せるか（自己ベスト ${best()} 本）`)}
+function left(){return started?Math.max(0,LIMIT-(performance.now()-t0)/1000):LIMIT}
+function finish(title){over=true;const b=best();if(score>b)localStorage.setItem('tsumige-best',score);
+  const m=document.getElementById('msg');m.style.display='block';
+  m.innerHTML=`${title}<small>遊んで崩した ${score} 本・セールで買い足した ${bought} 本${score>b?'<br>自己ベスト更新！':`<br>自己ベスト ${b} 本`}<br>タップでもう一回</small>`;log('')}
+function log(s){document.getElementById('log').textContent=s}
+// 1 段の安定度: 3 本の残り方で決まる（ジェンガと同じ）
+function layerRisk(l){const [a,b,c]=l.map(x=>x.here);const n=a+b+c;
+  if(n===3)return 0; if(n===2)return (a&&c)?0.02:0.06; if(n===1)return b?0.10:0.45; return 1}
+function rect(li,bi){const y=Y0-(li+1)*BH;const sway=Math.sin(performance.now()/180+li*0.6)*wobble*li*0.8;return{x:X0+bi*BW+sway,y,w:BW-2,h:BH-2}}
+function draw(){cx.clearRect(0,0,W,H);cx.fillStyle='#2b2b36';cx.fillRect(X0-30,Y0,BW*3+60,8);
+  layers.forEach((l,li)=>l.forEach((b,bi)=>{if(!b.here)return;const r=rect(li,bi);cx.fillStyle=b.col;cx.fillRect(r.x,r.y,r.w,r.h);
+    cx.fillStyle='rgba(0,0,0,.55)';cx.font=`${Math.max(10,BH*0.38)}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(b.name,r.x+r.w/2,r.y+r.h/2,r.w-6)}));
+  falling.forEach(f=>{f.vy+=0.6;f.x+=f.vx;f.y+=f.vy;f.a+=f.va;cx.save();cx.translate(f.x,f.y);cx.rotate(f.a);cx.fillStyle=f.col;cx.fillRect(-BW/2,-BH/2,BW-2,BH-2);cx.restore()});
+  const tl=left(),te=document.getElementById('time');te.textContent=tl.toFixed(1);te.className=tl<10?'low':'';
+  if(started&&!over&&tl<=0)finish(score>=20?'積みゲー消化の鬼':score>=10?'タイムアップ。まだ積んである':'タイムアップ。積みゲーは減らない');
+  document.getElementById('stat').textContent=`崩した ${score} 本 / 買い足した ${bought} 本 / 残り ${layers.flat().filter(b=>b.here).length} 本 / ぐらつき ${Math.round(wobble*100)}%`;
+  requestAnimationFrame(draw)}
+function collapse(){over=true;layers.forEach((l,li)=>l.forEach((b,bi)=>{if(!b.here)return;const r=rect(li,bi);falling.push({x:r.x+BW/2,y:r.y+BH/2,vx:(Math.random()-0.5)*9,vy:-Math.random()*6,a:0,va:(Math.random()-0.5)*0.3,col:b.col});b.here=false}));
+  finish(rnd(["積みゲーに押しつぶされた","積みゲー、詰み。","遊ぶより買う方が速かった","来年のセールまでに片付けよう（無理）"]))}
+cv.addEventListener('pointerdown',e=>{if(over){if(falling.length&&falling.some(f=>f.y<H))return;reset();return}
+  if(!started){started=true;t0=performance.now()}
+  const top=layers.length-1;
+  for(let li=0;li<layers.length;li++)for(let bi=0;bi<3;bi++){const b=layers[li][bi];if(!b.here)continue;const r=rect(li,bi);
+    if(e.clientX>=r.x&&e.clientX<=r.x+r.w&&e.clientY>=r.y&&e.clientY<=r.y+r.h){
+      if(li===top){log('一番上の新作は、まだ遊ぶ気になれない（下から崩そう）');return}
+      b.here=false;score++;
+      const risk=layerRisk(layers[li])+layers.length*0.004+wobble*0.25;
+      wobble=Math.min(1,wobble+layerRisk(layers[li])*0.8+0.01);
+      log(`「${b.name}」をクリアした！　…と思ったらセールで 1 本買った`);
+      // セールで 1 本買い足して上に積む（3 本で 1 段）
+      const t=layers[top];const slot=t.findIndex(x=>!x.here);bought++;
+      if(slot>=0&&t.filter(x=>x.here).length<3)t[slot]=box();else layers.push([box(),{...box(),here:false},{...box(),here:false}]);
+      if(Math.random()<risk||layerRisk(layers[li])>=1)setTimeout(collapse,250);
+      return}}});
+addEventListener('resize',resize);resize();reset();draw();
+</script>
+</body>
+</html>
