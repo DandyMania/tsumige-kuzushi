@@ -15,7 +15,8 @@
   #lean{width:220px;height:10px;margin:6px auto 2px;background:#2b2b36;border-radius:5px;position:relative;overflow:hidden}
   #leanbar{position:absolute;top:0;bottom:0;left:0;width:0;background:#7bc96f}
   #leanlbl{font-size:12px;color:#aab}
-  #msg{position:fixed;top:36%;left:4%;right:4%;text-align:center;font-size:28px;font-weight:bold;display:none;background:rgba(10,10,16,.82);padding:18px 8px;border-radius:12px}
+  #msg{position:fixed;top:110px;left:4%;right:4%;text-align:center;font-size:28px;font-weight:bold;display:none;background:rgba(10,10,16,.95);padding:18px 10px;border-radius:12px;max-height:calc(100% - 140px);overflow:auto}
+  #msg b{display:block;text-align:center;font-size:20px;color:#ffd479;margin-top:10px}
   #msg small{display:block;font-size:15px;font-weight:normal;color:#ccd;margin-top:10px;line-height:1.6}
   #log{position:fixed;bottom:8px;left:6px;right:6px;text-align:center;font-size:13px;color:#ffd479;min-height:34px;line-height:1.4}
   #pop{position:fixed;left:0;right:0;top:120px;text-align:center;font-size:22px;font-weight:bold;color:#ff9f43;pointer-events:none;opacity:0;transition:opacity .4s}
@@ -44,8 +45,16 @@ function box(){const k=kindRand();return{name:rnd(NAMES),h:k.h,col:k.col,here:tr
 const best=()=>+(localStorage.getItem('tsumige-best-h')||0);
 function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;BW=Math.min(112,(W-24)/3);BH=Math.min(34,(H-200)/15);X0=W/2-BW*1.5;Y0=H-70}
 function reset(){L=[];for(let i=0;i<8;i++)L.push([box(),box(),box()]);pts=0;over=false;falling=[];bought=0;started=false;combo=0;lastT=0;blocked=false;crashes=0;
-  document.getElementById('msg').style.display='none';
-  log(`積みゲー＝買ったけど、まだ遊んでないゲーム。タップで遊んで崩す（色が濃いほど長編で高得点・重い）。<br>1 本崩すとセールで 1 本買って、てっぺんに積む。重心が外れた段から崩れる（崩れたら −${PENALTY} 秒）。60 秒で何時間遊べるか。自己ベスト ${best()}h`);analyze()}
+  const m=document.getElementById('msg');m.style.display='block';m.dataset.rules='1';
+  m.innerHTML=`積みゲー崩し<small style="text-align:left;display:inline-block">積みゲー＝買ったけど、まだ遊んでないゲーム<br>
+  ① 箱をタップ＝そのゲームを遊んで崩す。箱の時間（2h〜30h）が点になる<br>
+  ② でも 1 本遊ぶたびに、セールで 1 本買ってしまい、てっぺんに積まれる<br>
+  ③ 長編ほど重い。上に載った箱の重心が、その段の残りの箱の幅から出ると崩れる（上の「ぐらつき」が赤いと危ない）<br>
+  ④ 崩れたら −${PENALTY} 秒。積みゲーはまた湧いてくる<br>
+  ⑤ ギリギリで耐えたら ×2、続けて素早く崩すとコンボ（最大 ×5）<br>
+  ⑥ 60 秒で何時間遊べるか。一番上の段は買ったばかりなので抜けない<br>
+  自己ベスト ${best()}h<br><b>タップでスタート</b></small>`;
+  log('');analyze()}
 function log(s){document.getElementById('log').innerHTML=s}
 function pop(s){const p=document.getElementById('pop');p.textContent=s;p.style.opacity=1;clearTimeout(pop.t);pop.t=setTimeout(()=>p.style.opacity=0,700)}
 // 各段について、上に載っている重さの重心と、その段の支えの幅を比べる。返り値: 一番危ない余裕（負なら崩れる）と崩れる段
@@ -78,7 +87,9 @@ function collapse(at){L.forEach((l,li)=>l.forEach((b,bi)=>{if(!b.here||li<=at)re
   setTimeout(()=>{if(over)return;falling=[];L=[];for(let i=0;i<8;i++)L.push([box(),box(),box()]);analyze();blocked=false},900)}
 function buy(){bought++;const t=L[L.length-1];const empty=t.map((b,k)=>b.here?-1:k).filter(k=>k>=0);
   if(empty.length){t[rnd(empty)]=box()}else{const n=[box(),box(),box()];const k=Math.floor(Math.random()*3);n.forEach((b,i)=>b.here=i===k);L.push(n)}}
-cv.addEventListener('pointerdown',e=>{if(over){if(falling.some(f=>f.y<H))return;reset();return}
+addEventListener('pointerdown',e=>{const m=document.getElementById('msg');
+  if(m.dataset.rules==='1'){m.dataset.rules='';m.style.display='none';log('箱をタップして遊んで崩そう');return}
+  if(over){if(falling.some(f=>f.y<H))return;reset();return}
   if(blocked)return;
   for(let li=0;li<L.length;li++)for(let bi=0;bi<3;bi++){const b=L[li][bi];if(!b.here)continue;const r=rect(li,bi);
     if(e.clientX<r.x||e.clientX>r.x+r.w||e.clientY<r.y||e.clientY>r.y+r.h)continue;
