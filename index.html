@@ -62,7 +62,7 @@ function build(){engine=Engine.create({enableSleeping:true,positionIterations:20
   engine.gravity.scale=.001*BH/32;Composite.add(engine.world,[ground,...boxes]);busy=false}
 function reset(){resize();build();pts=0;clears=0;noMoveAt=0;over=false;started=false;combo=0;lastT=0;bought=0;crashes=0;rulesUp=true;
   const m=document.getElementById('msg');m.style.display='block';
-  m.innerHTML=`積みゲー崩し<small style="text-align:left;padding:0 6px">積みゲー＝買ったけど遊んでないゲーム<br>・箱をタップで遊んで抜く（長編ほど高得点・危ない箱は ×2 / ×4）<br>・長いバンドルは、続けて抜いてコンボ×3 の間だけ抜ける（光る）<br>・抜ける箱が無くなったら「遊びきった」ボーナス&次の塔<br>・1 本遊ぶと 1 本買って上に積まれる<br>・箱が床に落ちたら −${PENALTY} 秒（傾いても耐えればセーフ）<br>・60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
+  m.innerHTML=`積みゲー崩し<small style="text-align:left;padding:0 6px">積みゲー＝買ったけど遊んでないゲーム<br>・箱をタップで遊んで抜く（長編ほど高得点・危ない箱は ×2 / ×4）<br>・長いバンドルは、続けて抜いてコンボ×5 の時だけ 1 本抜ける（光る・抜くとコンボは切れる）<br>・抜ける箱が無くなったら「遊びきった」ボーナス&次の塔<br>・1 本遊ぶと 1 本買って上に積まれる<br>・箱が床に落ちたら −${PENALTY} 秒（傾いても耐えればセーフ）<br>・60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
 function log(s){document.getElementById('log').innerHTML=s}
 function pop(s){const p=document.getElementById('pop');p.textContent=s;p.style.opacity=1;clearTimeout(pop.t);pop.t=setTimeout(()=>p.style.opacity=0,700)}
 function topY(){return Math.min(...boxes.map(b=>b.position.y))}
@@ -98,17 +98,18 @@ addEventListener('pointerdown',e=>{
   if(over){reset();return}
   if(busy)return;
   const hit=Query.point(boxes,{x:e.clientX,y:e.clientY})[0];if(!hit)return;
-  if(hit.plank&&!chainOn()){log('バンドルは長すぎて遊びきれない。コンボ×3 の勢いなら抜ける（光っている間）');return}
+  if(hit.plank&&!chainOn()){log('バンドルは長すぎて遊びきれない。コンボ×5 の勢いがある時だけ、1 本抜ける（光っている間）');return}
   if(hit.position.y<topY()+BH*2.5){log('上の 2 段は買ったばかりの新作。まだ遊ぶ気になれない（下の段から崩そう）');return}
   if(!started){started=true;t0=performance.now()}
   const now=performance.now();combo=now-lastT<COMBO_MS?combo+1:1;lastT=now;
   const risk=riskOf(hit);lastRm={name:hit.game.name,risk};
   Composite.remove(engine.world,hit);boxes=boxes.filter(b=>b!==hit);boxes.forEach(b=>Sleeping.set(b,false));
   const g=hit.game.h*risk*Math.min(combo,5);pts+=g;pop(`+${g}h`+(risk>1?` 危険×${risk}`:'')+(combo>1?` コンボ×${Math.min(combo,5)}`:''));
+  if(hit.plank){combo=0;lastT=0;log(`勢いで「${hit.game.name}」を一気に遊んだ！（コンボは使い切った）`)}else
   log(`「${hit.game.name}」を ${hit.game.h}h 遊んだ。…セールで 1 本買った`);setTimeout(()=>{if(!busy&&!over)buy()},250)});
 let acc=0,prevT=0;const STEP=1000/60;
 // 画面の速さ（60Hz/120Hz）に関係なく、実時間で 1/60 秒ずつ進める
-const chainOn=()=>combo>=2&&performance.now()-lastT<COMBO_MS;
+const chainOn=()=>combo>=4&&performance.now()-lastT<COMBO_MS;
 function frame(now){const dt=prevT?Math.min(100,now-prevT):STEP;prevT=now;acc+=dt;while(acc>=STEP){Engine.update(engine,STEP);acc-=STEP}
   if(started&&!over&&!busy){const c=fallen();if(c)crash(c);
     else if(!canTake()){if(!noMoveAt)noMoveAt=performance.now();else if(performance.now()-noMoveAt>700){noMoveAt=0;cleared()}}else noMoveAt=0}
