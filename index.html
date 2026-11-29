@@ -58,13 +58,13 @@ function build(){engine=Engine.create({enableSleeping:true,positionIterations:20
   Composite.add(engine.world,[ground,...boxes]);busy=false}
 function reset(){resize();build();pts=0;over=false;started=false;combo=0;lastT=0;bought=0;crashes=0;rulesUp=true;
   const m=document.getElementById('msg');m.style.display='block';
-  m.innerHTML=`積みゲー崩し<small>積みゲー＝買ったけど遊んでないゲーム<br>箱をタップで遊んで抜く（長編ほど高得点・危ない箱は ×2 / ×4）<br>1 本遊ぶと 1 本買って上に積まれる<br>崩したら −${PENALTY} 秒。60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
+  m.innerHTML=`積みゲー崩し<small>積みゲー＝買ったけど遊んでないゲーム<br>箱をタップで遊んで抜く（長編ほど高得点・危ない箱は ×2 / ×4）<br>1 本遊ぶと 1 本買って上に積まれる<br>箱が床に落ちたら −${PENALTY} 秒（傾いても耐えればセーフ）。60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
 function log(s){document.getElementById('log').innerHTML=s}
 function pop(s){const p=document.getElementById('pop');p.textContent=s;p.style.opacity=1;clearTimeout(pop.t);pop.t=setTimeout(()=>p.style.opacity=0,700)}
 function topY(){return Math.min(...boxes.map(b=>b.position.y))}
 function tilt(){return Math.max(0,...boxes.map(b=>Math.abs(Math.sin(b.angle*2))))} // 0〜1
-// 崩れた＝どれかの箱が大きく傾いた（20° 超え）か、床まで落ちて塔の外に出た。どの箱かも返す
-const isDown=b=>Math.abs(b.angle)>.35||(b.position.y>GY-BH*0.9&&Math.abs(b.position.x-X0)>BW*1.6)||b.position.y>GY+BH;
+// 崩れた＝どれかの箱が塔から床へ落ちた（塔の外の床か、床より下）。どの箱かも返す
+const isDown=b=>(b.position.y>GY-BH*1.2&&Math.abs(b.position.x-X0)>BW*1.55)||b.position.y>GY+BH; // 傾いても滑っても、塔の上に残っていれば崩れていない。床まで落ちたら崩れた
 function fallen(){return boxes.find(isDown)}
 // 抜いた後に同じ段に何が残るかで危なさを決める: 片側 1 本だけ（または空）＝×4、真ん中 1 本だけ＝×2、それ以外＝×1
 function riskOf(b){if(b.plank)return 1;const xs=boxes.filter(o=>!o.plank&&o!==b&&Math.abs(o.position.y-b.position.y)<BH/2).map(o=>Math.round((o.position.x-X0)/BW));
