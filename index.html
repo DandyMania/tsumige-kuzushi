@@ -76,7 +76,7 @@ function crash(c){if(busy)return;busy=true;crashes++;combo=0;t0-=PENALTY*1000;cu
   else if(lastRm&&lastRm.risk>=4)why=`「${lastRm.name}」を抜いて、その段の支えが片側だけになり、上が傾いた`;
   else if(lastRm&&lastRm.risk===2)why=`「${lastRm.name}」を抜いて、その段が真ん中 1 本だけになり、上を支えきれなかった`;
   else why=`塔が少しずつ傾いて、「${c?c.game.name:'箱'}」が落ちた`;
-  log(`崩れた理由: ${why}（赤い枠の箱）`);
+  log(`<span style="font-size:17px;color:#ff8a8a;font-weight:bold">崩れた理由: ${why}（赤い枠の箱）</span>`);
   setTimeout(()=>{if(!over){culprit=null;build()}},2200)}
 // 買い足し: 3 本ばらで買うと、次はバンドル（長い 1 本）を買う
 function buy(){bought++;const y=topY()-BH*1.4;const b=cyc%4===3?mkPlank(X0,y):mkBox(X0+(Math.floor(Math.random()*3)-1)*BW,y,null);b.bornAt=performance.now();cyc++;boxes.push(b);Composite.add(engine.world,b)}
