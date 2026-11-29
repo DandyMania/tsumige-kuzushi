@@ -58,18 +58,28 @@ function build(){engine=Engine.create({enableSleeping:true,positionIterations:20
   Composite.add(engine.world,[ground,...boxes]);busy=false}
 function reset(){resize();build();pts=0;over=false;started=false;combo=0;lastT=0;bought=0;crashes=0;rulesUp=true;
   const m=document.getElementById('msg');m.style.display='block';
-  m.innerHTML=`積みゲー崩し<small>積みゲー＝買ったけど遊んでないゲーム<br>箱をタップで遊んで抜く（長編ほど高得点）<br>1 本遊ぶと 1 本買って上に積まれる<br>崩したら −${PENALTY} 秒。60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
+  m.innerHTML=`積みゲー崩し<small>積みゲー＝買ったけど遊んでないゲーム<br>箱をタップで遊んで抜く（長編ほど高得点・危ない箱は ×2 / ×4）<br>1 本遊ぶと 1 本買って上に積まれる<br>崩したら −${PENALTY} 秒。60 秒で何時間遊べるか<br>自己ベスト ${best()}h<b>タップでスタート</b></small>`;log('')}
 function log(s){document.getElementById('log').innerHTML=s}
 function pop(s){const p=document.getElementById('pop');p.textContent=s;p.style.opacity=1;clearTimeout(pop.t);pop.t=setTimeout(()=>p.style.opacity=0,700)}
 function topY(){return Math.min(...boxes.map(b=>b.position.y))}
 function tilt(){return Math.max(0,...boxes.map(b=>Math.abs(Math.sin(b.angle*2))))} // 0〜1
-// 崩れた＝どれかの箱が大きく傾いた（20° 超え）か、床まで落ちて塔の外に出た
-function fallen(){return boxes.some(b=>Math.abs(b.angle)>.35||(b.position.y>GY-BH*0.9&&Math.abs(b.position.x-X0)>BW*1.6)||b.position.y>GY+BH)}
-function crash(){if(busy)return;busy=true;crashes++;combo=0;t0-=PENALTY*1000;pop(`崩れた！ −${PENALTY}秒`);
-  log(rnd(["積みゲーに押しつぶされた。…でもセールでまた買ってしまう","積みゲー、詰み。…と思ったら新しい積みゲーが届いた","遊ぶより買う方が速かった"]));
-  setTimeout(()=>{if(!over)build()},1400)}
+// 崩れた＝どれかの箱が大きく傾いた（20° 超え）か、床まで落ちて塔の外に出た。どの箱かも返す
+const isDown=b=>Math.abs(b.angle)>.35||(b.position.y>GY-BH*0.9&&Math.abs(b.position.x-X0)>BW*1.6)||b.position.y>GY+BH;
+function fallen(){return boxes.find(isDown)}
+// 抜いた後に同じ段に何が残るかで危なさを決める: 片側 1 本だけ（または空）＝×4、真ん中 1 本だけ＝×2、それ以外＝×1
+function riskOf(b){if(b.plank)return 1;const xs=boxes.filter(o=>!o.plank&&o!==b&&Math.abs(o.position.y-b.position.y)<BH/2).map(o=>Math.round((o.position.x-X0)/BW));
+  if(!xs.length)return 4;if(xs.length===1)return xs[0]===0?2:4;if(!xs.includes(0)&&!(xs.includes(-1)&&xs.includes(1)))return 4;return 1}
+let lastRm=null,culprit=null;
+function crash(c){if(busy)return;busy=true;crashes++;combo=0;t0-=PENALTY*1000;culprit=c;pop(`崩れた！ −${PENALTY}秒`);
+  let why;
+  if(c&&c.bornAt&&performance.now()-c.bornAt<2500)why=`買ったばかりの「${c.game.name}」が、でこぼこの上に落ちて転げ落ちた`;
+  else if(lastRm&&lastRm.risk>=4)why=`「${lastRm.name}」を抜いて、その段の支えが片側だけになり、上が傾いた`;
+  else if(lastRm&&lastRm.risk===2)why=`「${lastRm.name}」を抜いて、その段が真ん中 1 本だけになり、上を支えきれなかった`;
+  else why=`塔が少しずつ傾いて、「${c?c.game.name:'箱'}」が落ちた`;
+  log(`崩れた理由: ${why}（赤い枠の箱）`);
+  setTimeout(()=>{if(!over){culprit=null;build()}},2200)}
 // 買い足し: 3 本ばらで買うと、次はバンドル（長い 1 本）を買う
-function buy(){bought++;const y=topY()-BH*1.4;const b=cyc%4===3?mkPlank(X0,y):mkBox(X0+(Math.floor(Math.random()*3)-1)*BW,y,null);cyc++;boxes.push(b);Composite.add(engine.world,b)}
+function buy(){bought++;const y=topY()-BH*1.4;const b=cyc%4===3?mkPlank(X0,y):mkBox(X0+(Math.floor(Math.random()*3)-1)*BW,y,null);b.bornAt=performance.now();cyc++;boxes.push(b);Composite.add(engine.world,b)}
 function finish(title){over=true;const b=best();if(pts>b)localStorage.setItem('tsumige-best-p',pts);
   const m=document.getElementById('msg');m.style.display='block';
   m.innerHTML=`${title}<small>遊んだ時間 ${pts}h・崩した塔 ${crashes} 回・セールで買い足した ${bought} 本${pts>b?'<br>自己ベスト更新！':`<br>自己ベスト ${b}h`}<b>タップでもう一回</b></small>`;log('')}
@@ -82,16 +92,22 @@ addEventListener('pointerdown',e=>{
   if(hit.position.y<topY()+BH*2.5){log('上の 2 段は買ったばかりの新作。まだ遊ぶ気になれない（下の段から崩そう）');return}
   if(!started){started=true;t0=performance.now()}
   const now=performance.now();combo=now-lastT<COMBO_MS?combo+1:1;lastT=now;
+  const risk=riskOf(hit);lastRm={name:hit.game.name,risk};
   Composite.remove(engine.world,hit);boxes=boxes.filter(b=>b!==hit);boxes.forEach(b=>Sleeping.set(b,false));
-  const g=hit.game.h*Math.min(combo,5);pts+=g;pop(`+${g}h`+(combo>1?` コンボ×${Math.min(combo,5)}`:''));
+  const g=hit.game.h*risk*Math.min(combo,5);pts+=g;pop(`+${g}h`+(risk>1?` 危険×${risk}`:'')+(combo>1?` コンボ×${Math.min(combo,5)}`:''));
   log(`「${hit.game.name}」を ${hit.game.h}h 遊んだ。…セールで 1 本買った`);setTimeout(()=>{if(!busy&&!over)buy()},250)});
 function frame(){Engine.update(engine,1000/60);
-  if(started&&!over&&!busy&&fallen())crash();
+  if(started&&!over&&!busy){const c=fallen();if(c)crash(c)}
   cx.clearRect(0,0,W,H);cx.fillStyle='#2b2b36';cx.fillRect(X0-BW*1.5-30,GY,BW*3+60,10);
   const ty=topY();
   for(const b of boxes){cx.save();cx.translate(b.position.x,b.position.y);cx.rotate(b.angle);
     cx.globalAlpha=(!b.plank&&b.position.y<ty+BH*2.5)?.5:1;cx.fillStyle=b.game.col;cx.fillRect(-b.w/2,-(BH-2)/2,b.w,BH-2);cx.globalAlpha=1;
-    cx.fillStyle='rgba(0,0,0,.6)';cx.font=`${Math.max(9,BH*.36)}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(b.plank?b.game.name:`${b.game.name} ${b.game.h}h`,0,0,b.w-8);cx.restore()}
+    cx.fillStyle='rgba(0,0,0,.6)';cx.font=`${Math.max(9,BH*.36)}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(b.plank?b.game.name:`${b.game.name} ${b.game.h}h`,0,0,b.w-8);
+    // 抜ける箱の危なさ: ×2 は黄色、×4 は赤の枠と札
+    if(!busy&&!b.plank&&b.position.y>=ty+BH*2.5){const r=riskOf(b);if(r>1){cx.strokeStyle=r>=4?'#ff4d4d':'#ffd479';cx.lineWidth=3;cx.strokeRect(-b.w/2+1.5,-(BH-2)/2+1.5,b.w-3,BH-5);
+      cx.fillStyle=r>=4?'#ff4d4d':'#ffd479';cx.font=`bold ${Math.max(10,BH*.42)}px sans-serif`;cx.textAlign='right';cx.fillText('×'+r,b.w/2-4,0)}}
+    if(b===culprit){cx.strokeStyle='#ff2020';cx.lineWidth=5;cx.strokeRect(-b.w/2,-(BH-2)/2,b.w,BH-2)}
+    cx.restore()}
   const t=tilt(),bar=document.getElementById('leanbar');bar.style.width=Math.min(100,t*250)+'%';bar.style.background=t>.3?'#ff6b6b':t>.12?'#e8c25d':'#7bc96f';
   const tl=started?Math.max(0,LIMIT-(performance.now()-t0)/1000):LIMIT,te=document.getElementById('time');te.textContent=tl.toFixed(1);te.className=tl<10?'low':'';
   document.getElementById('pts').textContent=pts+'h'+(combo>1?` ×${Math.min(combo,5)}`:'');
